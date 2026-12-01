@@ -6,11 +6,16 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const app = express();
 app.use(helmet());
-const allowedOrigins = (process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173')
+const configuredOrigins = (process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173')
   .split(',').map(origin => origin.trim()).filter(Boolean);
-allowedOrigins.push('https://linkbonus.vercel.app');
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  'https://linkbonus.online',
+  'https://www.linkbonus.online',
+  'https://linkbonus.vercel.app',
+]);
 app.use(cors({ origin: (origin, callback) => {
-  if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+  if (!origin || allowedOrigins.has(origin)) return callback(null, true);
   return callback(new Error('Origin is not allowed by CORS'));
 } }));
 app.use(express.json({ limit: '32kb' }));

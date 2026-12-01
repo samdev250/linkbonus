@@ -47949,10 +47949,15 @@ if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 20 and b
 // src/app.ts
 var app = (0, import_express.default)();
 app.use(helmet());
-var allowedOrigins = (process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN ?? "http://localhost:5173").split(",").map((origin) => origin.trim()).filter(Boolean);
-allowedOrigins.push("https://linkbonus.vercel.app");
+var configuredOrigins = (process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN ?? "http://localhost:5173").split(",").map((origin) => origin.trim()).filter(Boolean);
+var allowedOrigins = /* @__PURE__ */ new Set([
+  ...configuredOrigins,
+  "https://linkbonus.online",
+  "https://www.linkbonus.online",
+  "https://linkbonus.vercel.app"
+]);
 app.use((0, import_cors.default)({ origin: (origin, callback) => {
-  if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+  if (!origin || allowedOrigins.has(origin)) return callback(null, true);
   return callback(new Error("Origin is not allowed by CORS"));
 } }));
 app.use(import_express.default.json({ limit: "32kb" }));
