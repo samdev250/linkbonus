@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Check,ChevronLeft,ChevronRight,Coins,TrendingUp,Wallet,X} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,Coins,Gift,TrendingUp,Wallet,X} from 'lucide-react';
 import countryToCurrency from 'country-to-currency';
 import {CountrySelect} from './CountrySelect';
 import {apiUrl} from './supabase';
@@ -53,7 +53,8 @@ type Props = {
   onClose:()=>void;
   onSave:(values:Values)=>Promise<void>;
   onUpdateInvested:(amount:string)=>Promise<void>;
-  onCreateInvestment:(values:{plan_id:string;amount:string;request_id:string})=>Promise<void>;
+  onUpdateReferral:(amount:string,reason:string)=>Promise<void>;
+  onCreateInvestment:(values:{plan_id:string;amount:string;request_id:string;funding_method:'wallet_debit'|'no_wallet_debit'})=>Promise<void>;
   onFinancialChange:(message:string)=>void;
 };
 
@@ -72,7 +73,7 @@ const formatMoney=(value:string|number,asset:string)=>{
 };
 const formatDate=(value:string)=>value?new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(new Date(value)):'—';
 
-export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError,onClose,onSave,onUpdateInvested,onCreateInvestment,onFinancialChange}:Props){
+export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError,onClose,onSave,onUpdateInvested,onUpdateReferral,onCreateInvestment,onFinancialChange}:Props){
   const [displayUser,setDisplayUser]=useState(user);
   const [values,setValues]=useState<Values>({
     full_name:user.name||'',
@@ -84,10 +85,14 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
     bonus_target:amountFromMinor(user.bonus_minor),
   });
   const [investedTarget,setInvestedTarget]=useState(amountFromMinor(user.invested_minor));
+  const [referralTarget,setReferralTarget]=useState(amountFromMinor(user.referral_minor));
+  const [referralReason,setReferralReason]=useState('');
   const [error,setError]=useState('');
   const [investedError,setInvestedError]=useState('');
+  const [referralError,setReferralError]=useState('');
   const [investmentPlanId,setInvestmentPlanId]=useState('');
   const [investmentAmount,setInvestmentAmount]=useState('');
+  const [investmentFundingMethod,setInvestmentFundingMethod]=useState<'wallet_debit'|'no_wallet_debit'>('wallet_debit');
   const [investmentRequestId,setInvestmentRequestId]=useState(()=>crypto.randomUUID());
   const [investmentError,setInvestmentError]=useState('');
   const [userInvestments,setUserInvestments]=useState<{total:number;rows:Investment[]}>({total:0,rows:[]});
@@ -130,6 +135,7 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
         bonus_target:current.bonus_target===amountFromMinor(displayUser.bonus_minor)?amountFromMinor(refreshed.bonus_minor):current.bonus_target,
       }));
       setInvestedTarget(current=>current===amountFromMinor(displayUser.invested_minor)?amountFromMinor(refreshed.invested_minor):current);
+      setReferralTarget(current=>current===amountFromMinor(displayUser.referral_minor)?amountFromMinor(refreshed.referral_minor):current);
     }catch(reason){setSummaryError(reason instanceof Error?reason.message:"Could not refresh this member's dashboard values")}
   };
   const loadUserInvestments=async()=>{
@@ -157,6 +163,9 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
       bonus_target:amountFromMinor(user.bonus_minor),
     });
     setInvestedTarget(amountFromMinor(user.invested_minor));
+    setReferralTarget(amountFromMinor(user.referral_minor));
+    setReferralReason('');
+    setInvestmentFundingMethod('wallet_debit');
     setInvestmentPage(1);
   },[user.id]);
 
@@ -191,7 +200,7 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
     event.preventDefault();
     setInvestmentError('');
     try{
-      await onCreateInvestment({plan_id:investmentPlanId,amount:investmentAmount,request_id:investmentRequestId});
+      await onCreateInvestment({plan_id:investmentPlanId,amount:investmentAmount,request_id:investmentRequestId,funding_method:investmentFundingMethod});
       setInvestmentRequestId(crypto.randomUUID());
       if(investmentPage!==1)setInvestmentPage(1);
       else await loadUserInvestments();
@@ -203,6 +212,11 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
     setInvestedError('');
     try{await onUpdateInvested(investedTarget);await refreshUserSummary()}
     catch(reason){setInvestedError(reason instanceof Error?reason.message:'Could not update invested total')}
+  };
+  const updateReferral=async()=>{
+    setReferralError('');
+    try{await onUpdateReferral(referralTarget,referralReason);setReferralReason('');await refreshUserSummary()}
+    catch(reason){setReferralError(reason instanceof Error?reason.message:'Could not update referral balance')}
   };
   const startInvestmentAction=(investment:Investment,mode:'edit'|'cancel')=>{
     setInvestmentAction({id:investment.id,mode});
@@ -269,15 +283,19 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
           <label><span><Wallet size={14}/> Wallet balance target ({user.balance_asset_code})</span><input required type="number" min="0" step="0.01" value={values.wallet_target} disabled={currencyChanged} onChange={event=>update('wallet_target',event.target.value)}/></label>
           <label><span><Coins size={14}/> Received bonus ({user.balance_asset_code})</span><input required type="number" min="0" step="0.01" value={values.bonus_target} disabled={currencyChanged} onChange={event=>update('bonus_target',event.target.value)}/></label>
           <label><span><TrendingUp size={14}/> Invested total target ({user.balance_asset_code})</span><input type="number" min="0" step="0.01" value={investedTarget} disabled={saving||currencyChanged} onChange={event=>setInvestedTarget(event.target.value)}/></label>
+          <label><span><Gift size={14}/> Referral balance target ({user.balance_asset_code})</span><input type="number" min="0" step="0.01" value={referralTarget} disabled={saving||currencyChanged} onChange={event=>setReferralTarget(event.target.value)}/></label>
+          <label><span>Referral adjustment reason</span><input maxLength={500} value={referralReason} disabled={saving||currencyChanged} onChange={event=>setReferralReason(event.target.value)} placeholder="Required when updating referral balance"/></label>
         </div>
-        <p className="admin-user-editor-note">Portfolio is calculated from wallet balance and invested total, then refreshed after each saved action. Wallet changes use the ledger; an invested-total adjustment is audited but does not create an ROI-earning investment.</p>
+        <p className="admin-user-editor-note">Portfolio is calculated from wallet balance and invested total, then refreshed after each saved action. Wallet, invested and referral changes post ledger entries so the same money is never counted twice; an invested-total adjustment is audited but does not create an ROI-earning investment.</p>
         {currencyChanged&&<p className="admin-user-editor-note">Save the country change first, then reopen to edit the new local-currency balance. Existing balances stay in their original currency; no exchange conversion is applied.</p>}
         {investedError&&<div className="admin-user-editor-error" role="alert">{investedError}</div>}
+        {referralError&&<div className="admin-user-editor-error" role="alert">{referralError}</div>}
         {summaryError&&<div className="admin-user-editor-error" role="alert">{summaryError}</div>}
         {error&&<div className="admin-user-editor-error" role="alert">{error}</div>}
         <footer className="admin-user-editor-actions">
           <button type="button" className="outline-button" disabled={saving||investmentActionBusy} onClick={onClose}>Cancel</button>
           <button type="button" className="outline-button" disabled={saving||investmentActionBusy||currencyChanged} onClick={updateInvested}>Update invested total</button>
+          <button type="button" className="outline-button" disabled={saving||investmentActionBusy||currencyChanged||!referralReason.trim()} onClick={updateReferral}>Update referral balance</button>
           <button type="submit" className="primary compact" disabled={saving||investmentActionBusy}><Check size={15}/>{saving?'Saving…':'Save changes'}</button>
         </footer>
       </form>
@@ -323,7 +341,7 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
       <form className="admin-user-editor-investment" onSubmit={submitInvestment}>
         <div>
           <h3>Create an investment</h3>
-          <p>The plan sets the currency and return terms. Admins can set any positive amount without debiting the member's wallet.</p>
+          <p>The plan sets the currency and return terms. Admin-created investments debit the wallet by default and earn the same plan returns and referral handling as member investments; choose an admin grant only when the principal is funded outside the wallet.</p>
         </div>
         <div className="admin-user-editor-investment-fields">
           <label><span>Plan</span><select required value={investmentPlanId} disabled={saving||investmentActionBusy||plansLoading||currencyChanged||!availablePlans.length} onChange={event=>{const plan=availablePlans.find(row=>row.id===event.target.value);setInvestmentPlanId(event.target.value);setInvestmentAmount(plan?(Number(plan.minimum_minor||0)/100).toFixed(2):'');setInvestmentRequestId(crypto.randomUUID())}}>
@@ -331,6 +349,10 @@ export function AdminUserEditor({user,saving,token,plans,plansLoading,plansError
             {availablePlans.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.settlement_asset_code}</option>)}
           </select></label>
           <label><span>Amount{selectedPlan?` (${selectedPlan.settlement_asset_code})`:''}</span><input required type="number" min="0.01" step="0.01" value={investmentAmount} disabled={saving||investmentActionBusy||plansLoading||currencyChanged||!selectedPlan} onChange={event=>{setInvestmentAmount(event.target.value);setInvestmentRequestId(crypto.randomUUID())}}/></label>
+          <label><span>Funding</span><select value={investmentFundingMethod} disabled={saving||investmentActionBusy||!selectedPlan} onChange={event=>{setInvestmentFundingMethod(event.target.value as 'wallet_debit'|'no_wallet_debit');setInvestmentRequestId(crypto.randomUUID())}}>
+            <option value="wallet_debit">Wallet debit (removes principal from balance)</option>
+            <option value="no_wallet_debit">Admin grant (no wallet debit)</option>
+          </select></label>
         </div>
         {(plansError||!plansLoading&&!availablePlans.length)&&<p className="admin-user-editor-note">{plansError||"No active investment plans are available for this member's country."}</p>}
         {currencyChanged&&<p className="admin-user-editor-note">Save the country change before creating an investment for the new country.</p>}

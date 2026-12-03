@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import helmet from 'helmet';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { amount, minor, parseAmountMinor } from './financial.js';
 
 const app = express();
 app.use(helmet());
@@ -45,19 +46,6 @@ const fail = (res: Response, error: unknown) => {
   console.error('API request failed:', error);
   return res.status(500).json({ error: 'Unable to load requested data' });
 };
-const minor = (value: unknown) => BigInt(String(value ?? 0));
-const amount = (value: bigint) => {
-  const sign = value < 0n ? '-' : '';
-  const abs = value < 0n ? -value : value;
-  return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, '0')}`;
-};
-const parseAmountMinor = (value: unknown, allowZero = false) => {
-  const amountText = String(value ?? '').trim();
-  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(amountText)) return null;
-  const [whole, fraction = ''] = amountText.split('.');
-  const amountMinor = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-  return (allowZero ? amountMinor >= 0n : amountMinor > 0n) && amountMinor <= 9223372036854775807n ? amountMinor : null;
-};
 const countryCurrencyMap = import('country-to-currency').then(module => module.default);
 const currencyForCountry = async (country?: string) => {
   const code = (country ?? '').trim().toUpperCase();
@@ -95,16 +83,16 @@ app.get('/api/member/dashboard', async (_req, res: SessionResponse) => {
     const db = res.locals.db;
     const { error: syncError } = await db.rpc('member_sync_roi', { p_limit: 20 });
     if (syncError) throw syncError;
-    const [profile, accounts, tx, investments, commissions, bonusCredits, withdrawalRequests] = await Promise.all([
+    const [profile, accounts, tx, investments, referralSummary, bonusCredits, withdrawalRequests] = await Promise.all([
       db.from('profiles').select('full_name,country,phone,verification_status,referral_code').eq('id', res.locals.user.id).maybeSingle(),
       db.from('asset_accounts').select('id,asset_code').eq('owner_id', res.locals.user.id),
       db.from('ledger_transactions').select('id,kind,status,amount_minor,asset_code,description,created_at').eq('owner_id', res.locals.user.id).order('created_at', { ascending: false }).limit(10),
       db.from('investments').select('principal_minor,asset_code').eq('owner_id', res.locals.user.id).eq('status', 'active'),
-      db.from('referral_commissions').select('amount_minor,status').eq('referrer_id', res.locals.user.id),
+      db.rpc('member_referral_summary'),
       db.from('ledger_transactions').select('id,kind').eq('owner_id', res.locals.user.id).in('kind', ['bonus_credit','bonus_debit']).eq('status', 'completed'),
       db.rpc('member_list_withdrawal_requests'),
     ]);
-    for (const result of [profile, accounts, tx, investments, commissions, bonusCredits, withdrawalRequests]) if (result.error) throw result.error;
+    for (const result of [profile, accounts, tx, investments, referralSummary, bonusCredits, withdrawalRequests]) if (result.error) throw result.error;
     const accountRows = accounts.data ?? [];
     const accountIds = accountRows.map(row => row.id);
     const entries = accountIds.length ? await db.from('ledger_entries').select('account_id,amount_minor,transaction_id').in('account_id', accountIds) : { data: [], error: null };
@@ -119,12 +107,12 @@ app.get('/api/member/dashboard', async (_req, res: SessionResponse) => {
     const availableBalance = accountRows.filter(row => row.asset_code === currency).reduce((sum, row) => sum + (balances.get(row.id) ?? 0n), 0n);
     const assetBalances = accountRows.map(row => ({ asset: row.asset_code, balance: amount(balances.get(row.id) ?? 0n) }));
     const { data: investedAdjustments, error: investedAdjustmentsError } = await db.from('admin_invested_adjustments')
-      .select('delta_minor').eq('owner_id', res.locals.user.id).eq('asset_code', currency);
+      .select('delta_minor').eq('owner_id', res.locals.user.id).eq('asset_code', currency).not('transaction_id', 'is', null);
     if (investedAdjustmentsError) throw investedAdjustmentsError;
     const invested = (investments.data ?? []).filter(row => row.asset_code === currency).reduce((sum, row) => sum + minor(row.principal_minor), 0n)
       + (investedAdjustments ?? []).reduce((sum, row) => sum + minor(row.delta_minor), 0n);
-    const credited = (commissions.data ?? []).filter(row => row.status === 'credited').reduce((sum, row) => sum + minor(row.amount_minor), 0n);
-    const pending = (commissions.data ?? []).filter(row => row.status === 'pending').reduce((sum, row) => sum + minor(row.amount_minor), 0n);
+    const credited = minor(referralSummary.data?.credited_minor ?? 0);
+    const pending = minor(referralSummary.data?.pending_minor ?? 0);
     const bonusTransactionIds = new Set((bonusCredits.data ?? []).map(row => row.id));
     const currencyAccountIds = new Set(accountRows.filter(row => row.asset_code === currency).map(row => row.id));
     const bonus = (entries.data ?? []).filter(row => currencyAccountIds.has(row.account_id) && bonusTransactionIds.has(row.transaction_id))
@@ -506,24 +494,12 @@ app.get('/api/admin/users', async (req, res: SessionResponse) => {
         referral_code: inviter?.referral_code ?? null,
       });
     }
-    const adjustments = userIds.length
-      ? await res.locals.db.rpc('admin_user_invested_adjustment_totals', { p_user_ids: userIds })
-      : { data: [], error: null };
-    if (adjustments.error) return fail(res, adjustments.error);
-    const totals = new Map<string, bigint>();
-    for (const row of adjustments.data ?? []) {
-      const key = `${row.owner_id}:${row.asset_code}`;
-      totals.set(key, (totals.get(key) ?? 0n) + minor(row.delta_minor));
-    }
     return res.json({ data: {
       ...data,
-      rows: rows.map((row: { id: string; balance_asset_code: string; balance_minor: string|number; invested_minor: string|number }) => {
-        const invested = minor(row.invested_minor) + (totals.get(`${row.id}:${row.balance_asset_code}`) ?? 0n);
+      rows: rows.map((row: { id: string }) => {
         const upline = uplineByUserId.get(row.id);
         return {
           ...row,
-          invested_minor: invested.toString(),
-          portfolio_minor: (minor(row.balance_minor) + invested).toString(),
           upline_name: upline?.name ?? null,
           upline_referral_code: upline?.referral_code ?? null,
         };
@@ -644,6 +620,10 @@ app.post('/api/admin/users/:id/investments', async (req, res: SessionResponse) =
     }
     const planId = String(req.body?.plan_id ?? '');
     const requestId = String(req.body?.request_id ?? '');
+    const fundingMethod = String(req.body?.funding_method ?? 'wallet_debit');
+    if (!['wallet_debit', 'no_wallet_debit'].includes(fundingMethod)) {
+      return res.status(400).json({ error: 'Choose either wallet debit or admin grant funding' });
+    }
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidPattern.test(planId)) return res.status(400).json({ error: 'Choose a valid investment plan' });
     if (!uuidPattern.test(requestId)) return res.status(400).json({ error: 'Invalid investment request identifier' });
@@ -652,9 +632,34 @@ app.post('/api/admin/users/:id/investments', async (req, res: SessionResponse) =
       p_plan_id: planId,
       p_principal_minor: principalMinor.toString(),
       p_request_id: requestId.toLowerCase(),
+      p_funding_method: fundingMethod,
     });
     if (error) return fail(res, error);
     return res.status(201).json({ data });
+  } catch (error) { return fail(res, error); }
+});
+
+app.patch('/api/admin/users/:id/referral', async (req, res: SessionResponse) => {
+  try {
+    const targetMinor = parseAmountMinor(req.body?.target_amount, true);
+    if (targetMinor === null) {
+      return res.status(400).json({ error: 'Enter a valid referral balance with up to two decimal places' });
+    }
+    const requestId = String(req.body?.request_id ?? '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+      return res.status(400).json({ error: 'Invalid referral balance update request identifier' });
+    }
+    const reason = String(req.body?.reason ?? '').trim();
+    if (!reason) return res.status(400).json({ error: 'A reason is required for a referral balance update' });
+    const { data, error } = await res.locals.db.rpc('admin_set_referral_balance', {
+      p_user_id: req.params.id,
+      p_target_minor: targetMinor.toString(),
+      p_asset_code: String(req.body?.asset_code ?? ''),
+      p_reason: reason,
+      p_request_id: requestId.toLowerCase(),
+    });
+    if (error) return fail(res, error);
+    return res.json({ data });
   } catch (error) { return fail(res, error); }
 });
 
