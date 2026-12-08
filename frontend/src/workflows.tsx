@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
-import {ArrowRight, Bell, Building2, CheckCircle2, Copy, Gift, Globe2, Image as ImageIcon, Loader2, Mail, MessageCircle, Pencil, Plus, ReceiptText, Send, ShieldCheck, TrendingUp, Upload, Wallet, X, XCircle} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Bell, Building2, CheckCircle2, Copy, Gift, Globe2, Image as ImageIcon, Loader2, Mail, MessageCircle, Pencil, Plus, ReceiptText, Search, Send, ShieldCheck, TrendingUp, Upload, Wallet, X, XCircle} from 'lucide-react';
 import countryToCurrency from 'country-to-currency';
 import {apiUrl,supabase} from './supabase';
-import {countryCodes,countryRegions} from './countries';
+import {countryCodes,flagEmoji} from './countries';
 import {isBurundi} from './directBonus';
 
 const client = async (token:string,path:string,init:RequestInit={}) => {
@@ -97,9 +97,10 @@ export function AdminProofsView({token,toast}:any){
 }
 
 const countryNames = (()=>{try{return new Intl.DisplayNames(['en'],{type:'region'})}catch{return null}})();
+const currencyNames = new Intl.DisplayNames(['en'],{type:'currency'});
 const countryLabel = (code:string)=>code?countryNames?.of(code.toUpperCase())||code.toUpperCase():'your country';
 const countryOptions = ['RW','CD','BI','ZM','ZA','KE','TZ','UG','DE','US','GB','FR','CA','NG','GH','SN','CI','CM','MA','EG','IN','AE','SA','CN','JP','AU'];
-const allCountryCodes = Array.from(new Set(Object.values(countryRegions).flat())).sort((a,b)=>countryLabel(a).localeCompare(countryLabel(b)));
+const allCountryCodes = [...countryCodes].sort((a,b)=>countryLabel(a).localeCompare(countryLabel(b)));
 
 export function NotificationBell({token,toast}:any){
   const [rows,setRows]=useState<any[]>([]);
@@ -141,16 +142,155 @@ export function AdminNotificationsView({token,toast}:any){
 }
 
 export function AdminPlansView({token,toast}:any){
-  const blank=()=>({id:null,name:'',minimum:'',maximum:'',duration_days:'',fee_percent:'0',roi_percent:'5',roi_interval_hours:24,settlement_asset_code:'USD',country_code:'',performance_methodology:'',risk_disclosure:'',active:true});
+  const currencyForCountry=(code:string)=>code?(Object.entries(countryToCurrency).find(([country])=>country===code)?.[1]||'USD'):'USD';
+  const blank=(countryCode='')=>({id:null,name:'',minimum:'',maximum:'',duration_days:'',fee_percent:'0',roi_percent:'5',roi_interval_hours:24,settlement_asset_code:currencyForCountry(countryCode),country_code:countryCode,performance_methodology:'',risk_disclosure:'',active:true});
+  const parseAmount=(source:string):number|null=>{
+    const value=source.trim().replace(/\s/g,'');
+    if(!/^\d+(?:[.,]\d+)*$/.test(value))return null;
+    const parts=value.split(/[.,]/);
+    if(parts.length===1)return Number(value);
+    if(value.includes('.')&&value.includes(',')){
+      const lastSeparator=Math.max(value.lastIndexOf('.'),value.lastIndexOf(','));
+      const fraction=value.slice(lastSeparator+1);
+      if(fraction.length>0&&fraction.length<=2)return Number(`${value.slice(0,lastSeparator).replace(/[.,]/g,'')}.${fraction}`);
+      if(parts[0].length<=3&&parts.slice(1).every(part=>part.length===3))return Number(parts.join(''));
+      return null;
+    }
+    if(parts.length===2&&parts[1].length<=2)return Number(`${parts[0]}.${parts[1]}`);
+    if(parts[0].length<=3&&parts.slice(1).every(part=>part.length===3))return Number(parts.join(''));
+    return null;
+  };
+  const [selectedCountry,setSelectedCountry]=useState<string|null>(null);
   const [rows,setRows]=useState<any[]>([]);
-  const [form,setForm]=useState<any>(blank());
+  const [form,setForm]=useState<any>(()=>blank());
+  const [countrySearch,setCountrySearch]=useState('');
+  const [bulkAmounts,setBulkAmounts]=useState('');
+  const [bulkError,setBulkError]=useState('');
+  const [bulkBusy,setBulkBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState('');
   const [busy,setBusy]=useState(false);
-  const load=async()=>{try{setRows(await client(token,'/admin/plans') as any[])}catch(e){toast(e instanceof Error?e.message:'Could not load plans')}};
+  const load=async()=>{setLoading(true);try{setRows(await client(token,'/admin/plans') as any[]);setLoadError('')}catch(e){const message=e instanceof Error?e.message:'Could not load plans';setLoadError(message);toast(message)}finally{setLoading(false)}};
   useEffect(()=>{load()},[token]);
   const fmt=(v:any,asset?:string)=>`${asset?`${asset} `:''}${new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v||0)/100)}`;
-  const edit=(p:any)=>setForm({...blank(),id:p.id,name:p.name,minimum:String(Number(p.minimum_minor||0)/100),maximum:p.maximum_minor?String(Number(p.maximum_minor)/100):'',duration_days:p.duration_days??'',fee_percent:String(Number(p.fee_bps||0)/100),roi_percent:String(Number(p.roi_rate_bps||500)/100),roi_interval_hours:p.roi_interval_hours||24,settlement_asset_code:p.settlement_asset_code||'USD',country_code:p.country_code||'',performance_methodology:p.performance_methodology||'',risk_disclosure:p.risk_disclosure||'',active:p.active!==false});
-  const save=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await client(token,'/admin/plans',{method:'POST',body:JSON.stringify(form)});setForm(blank());toast(form.id?'Plan updated':'Plan added');load()}catch(err){toast(err instanceof Error?err.message:'Could not save plan')}finally{setBusy(false)}};
-  return <><section className="panel settings-panel"><div className="panel-heading"><div><h2>Investment plans</h2><p>Edit plan values, income rates and visibility from one place.</p></div><TrendingUp size={19}/></div><div className="workflow-table"><div className="workflow-head settings-head-grid"><span>Plan</span><span>Minimum</span><span>Daily income</span><span>Cycle</span><span>Status</span><span/></div>{rows.map(r=><div className="workflow-row settings-head-grid" key={r.id}><b>{r.name}<small>{r.duration_days?`${r.duration_days} days`:'Flexible'} · {r.settlement_asset_code||'USD'} · {r.country_code?countryLabel(r.country_code):'All countries'}</small></b><span>{fmt(r.minimum_minor,r.settlement_asset_code)}</span><span>{Number(r.roi_rate_bps||500)/100}% · {fmt(Number(r.minimum_minor||0)*Number(r.roi_rate_bps||500)/10000,r.settlement_asset_code)}</span><span>Every {r.roi_interval_hours||24}h</span><span className={`status-tag ${r.active?'':'muted'}`}>{r.active?'Visible':'Hidden'}</span><span className="proof-actions"><button className="text-button" onClick={()=>edit(r)}><Pencil size={13}/> Edit</button></span></div>)}{!rows.length&&<div className="admin-empty-row">No plans configured yet.</div>}</div></section><section className="panel settings-panel"><div className="panel-heading"><div><h2>{form.id?'Edit plan':'Add a new plan'}</h2><p>Changes appear on the member investment page immediately after saving.</p></div><Plus size={19}/></div><form className="settings-form plan-admin-form" onSubmit={save}><div className="settings-form-title"><b>{form.id?`Editing ${form.name}`:'Plan configuration'}</b><small>Amounts use plan currency; income rates are percentages of active principal.</small></div><label><span>Plan name</span><input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="e.g. Starter"/></label><label><span>Country</span><select value={form.country_code} onChange={e=>setForm({...form,country_code:e.target.value})}><option value="">All countries</option>{allCountryCodes.map(c=><option value={c} key={c}>{countryLabel(c)} ({c})</option>)}</select></label><label><span>Minimum amount</span><input required type="number" min="0.01" step="0.01" value={form.minimum} onChange={e=>setForm({...form,minimum:e.target.value})}/></label><label><span>Maximum amount</span><input type="number" min="0" step="0.01" value={form.maximum} onChange={e=>setForm({...form,maximum:e.target.value})} placeholder="Blank for no limit"/></label><label><span>Duration days</span><input type="number" min="1" step="1" value={form.duration_days} onChange={e=>setForm({...form,duration_days:e.target.value})} placeholder="Blank for flexible"/></label><label><span>Fee %</span><input type="number" min="0" max="100" step="0.01" value={form.fee_percent} onChange={e=>setForm({...form,fee_percent:e.target.value})}/></label><label><span>Daily income %</span><input required type="number" min="0" max="1000" step="0.01" value={form.roi_percent} onChange={e=>setForm({...form,roi_percent:e.target.value})}/></label><label><span>Credit interval (hours)</span><input required type="number" min="1" max="8760" step="1" value={form.roi_interval_hours} onChange={e=>setForm({...form,roi_interval_hours:e.target.value})}/></label><label><span>Settlement asset</span><select value={form.settlement_asset_code} onChange={e=>setForm({...form,settlement_asset_code:e.target.value})}>{planAssetOptions.map(c=><option key={c} value={c}>{c}</option>)}</select></label><label className="settings-wide"><span>Performance methodology</span><textarea value={form.performance_methodology} onChange={e=>setForm({...form,performance_methodology:e.target.value})} placeholder="How income is calculated"/></label><label className="settings-wide"><span>Risk disclosure</span><textarea value={form.risk_disclosure} onChange={e=>setForm({...form,risk_disclosure:e.target.value})} placeholder="Risk information shown for this plan"/></label><label className="settings-check"><input type="checkbox" checked={!!form.active} onChange={e=>setForm({...form,active:e.target.checked})}/><span>Visible to members</span></label><div className="plan-admin-actions"><button className="primary compact" disabled={busy} type="submit">{busy?'Saving…':form.id?'Update plan':'Add plan'}</button>{form.id&&<button className="outline-button" type="button" onClick={()=>setForm(blank())}>Cancel</button>}</div></form></section></>;
+  const formatAmount=(amount:number)=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(amount);
+  const currencyName=(code:string)=>currencyNames.of(code)||code;
+  const selectCountry=(code:string)=>{setSelectedCountry(code);setForm((current:any)=>({...current,country_code:code,settlement_asset_code:code?currencyForCountry(code):(current.settlement_asset_code||'USD')}))};
+  const openCountry=(code:string)=>{setSelectedCountry(code);setForm(blank(code));setBulkAmounts('');setBulkError('')};
+  const edit=(plan:any)=>{const code=plan.country_code||'';setSelectedCountry(code);setForm({...blank(code),id:plan.id,name:plan.name,minimum:String(Number(plan.minimum_minor||0)/100),maximum:plan.maximum_minor?String(Number(plan.maximum_minor)/100):'',duration_days:plan.duration_days??'',fee_percent:String(Number(plan.fee_bps||0)/100),roi_percent:String(Number(plan.roi_rate_bps||500)/100),roi_interval_hours:plan.roi_interval_hours||24,settlement_asset_code:plan.settlement_asset_code||'USD',country_code:code,performance_methodology:plan.performance_methodology||'',risk_disclosure:plan.risk_disclosure||'',active:plan.active!==false})};
+  const save=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await client(token,'/admin/plans',{method:'POST',body:JSON.stringify(form)});setForm(blank(selectedCountry||''));toast(form.id?'Plan updated':'Plan added');load()}catch(err){toast(err instanceof Error?err.message:'Could not save plan')}finally{setBusy(false)}};
+  const addPastedPlans=async()=>{
+    if(!selectedCountry)return;
+    const entries=bulkAmounts.split(/[\r\n;]+/).map(value=>value.trim()).filter(Boolean);
+    if(!entries.length){setBulkError('Paste one or more amounts, one per line.');return}
+    const parsed=entries.map(value=>({value,amount:parseAmount(value)}));
+    const invalid=parsed.find(item=>item.amount===null||!Number.isFinite(item.amount)||item.amount<=0||!Number.isSafeInteger(Math.round(item.amount*100)));
+    if(invalid){setBulkError(`Could not read “${invalid.value}”. Use positive amounts, one per line.`);return}
+    const amounts=Array.from(new Set(parsed.map(item=>item.amount as number)));
+    const currency=currencyForCountry(selectedCountry);
+    const existingNames=new Map(rows.map(plan=>[String(plan.name).toLocaleLowerCase(),plan]));
+    let added=0;
+    let skipped=0;
+    setBulkBusy(true);
+    setBulkError('');
+    try{
+      for(const amount of amounts){
+        const baseName=`${currency} ${formatAmount(amount)}`;
+        const nameConflict=existingNames.get(baseName.toLocaleLowerCase());
+        if(nameConflict?.country_code===selectedCountry){skipped++;continue}
+        const name=nameConflict?`${baseName} (${selectedCountry})`:baseName;
+        const duplicate=existingNames.get(name.toLocaleLowerCase());
+        if(duplicate){skipped++;continue}
+        await client(token,'/admin/plans',{method:'POST',body:JSON.stringify({
+          name,minimum:amount,maximum:'',duration_days:30,fee_percent:'0',roi_percent:'5',
+          roi_interval_hours:24,settlement_asset_code:currency,country_code:selectedCountry,
+          performance_methodology:'5% daily income calculated from your active principal every 24 hours.',
+          risk_disclosure:'',active:true,
+        })});
+        existingNames.set(name.toLocaleLowerCase(),{name,country_code:selectedCountry});
+        added++;
+      }
+      setBulkAmounts('');
+      toast(`Added ${added} plan${added===1?'':'s'}${skipped?`; skipped ${skipped} existing`:''}`);
+      await load();
+    }catch(error){
+      await load();
+      const message=error instanceof Error?error.message:'Could not add pasted plans';
+      setBulkError(`Added ${added} of ${amounts.length} plans before an error: ${message}`);
+      toast(`Some plans were not added: ${message}`);
+    }finally{setBulkBusy(false)}
+  };
+  const countryCards=[
+    {code:'',name:'All countries',currency:'Any currency',count:rows.filter(plan=>!plan.country_code).length},
+    ...allCountryCodes.map(code=>({code,name:countryLabel(code),currency:currencyForCountry(code),count:rows.filter(plan=>plan.country_code===code).length})),
+  ];
+  const search=countrySearch.trim().toLocaleLowerCase();
+  const filteredCountryCards=countryCards.filter(country=>!search||country.name.toLocaleLowerCase().includes(search)||country.code.toLocaleLowerCase().includes(search)||country.currency.toLocaleLowerCase().includes(search));
+  const countryPlans=rows.filter(plan=>(plan.country_code||'')===(selectedCountry||'')).sort((a,b)=>Number(a.minimum_minor||0)-Number(b.minimum_minor||0)||String(a.name).localeCompare(String(b.name)));
+  return <section className="panel settings-panel admin-plans-panel">
+    <div className="panel-heading">
+      <div><h2>Investment plans</h2><p>Choose a country to view, add, or edit its plans. Currency is shown for every country.</p></div>
+      <TrendingUp size={19}/>
+    </div>
+    {selectedCountry===null?<>
+      <label className="plan-country-search"><span>Search countries or currencies</span><div><Search size={16}/><input aria-label="Search countries or currencies" value={countrySearch} onChange={event=>setCountrySearch(event.target.value)} placeholder="Search by country name, code, or currency"/></div></label>
+      {loadError&&<div className="notice-banner data-error" role="alert"><span><b>Plans could not be loaded</b><small>{loadError}</small></span></div>}
+      <div className="plan-country-grid">
+        {filteredCountryCards.map(country=><button type="button" className="plan-country-card" key={country.code||'all'} onClick={()=>openCountry(country.code)} aria-label={`Open ${country.name} plans`}>
+          <span className="plan-country-flag" role="img" aria-label={country.code?`${country.name} flag`:undefined}>{country.code?flagEmoji(country.code):<Globe2 size={20}/>}</span>
+          <span className="plan-country-name">{country.name}</span>
+          <span className="plan-country-currency">{country.code?`${country.currency} · ${currencyName(country.currency)}`:country.currency}</span>
+          <span className={`plan-country-count ${country.count?'has-plans':''}`}>{loading?'Loading plans…':country.count?`${country.count} plan${country.count===1?'':'s'}`:'No plans yet'}</span>
+        </button>)}
+        {!filteredCountryCards.length&&<div className="admin-empty-row">No countries or currencies match that search.</div>}
+      </div>
+    </>:<>
+      <div className="plan-country-detail-heading">
+        <button type="button" className="outline-button compact" onClick={()=>{setSelectedCountry(null);setForm(blank());setBulkError('')}}><ArrowLeft size={15}/> All countries</button>
+        <div className="plan-country-detail-title">
+          {selectedCountry?<span className="plan-country-flag" role="img" aria-label={`${countryLabel(selectedCountry)} flag`}>{flagEmoji(selectedCountry)}</span>:<Globe2 size={20}/>}
+          <div><h3>{selectedCountry?countryLabel(selectedCountry):'Plans for all countries'}</h3><p>{selectedCountry?`${currencyForCountry(selectedCountry)} · ${currencyName(currencyForCountry(selectedCountry))}`:'Plans not assigned to a specific country'}</p></div>
+        </div>
+      </div>
+      <div className="workflow-table">
+        <div className="workflow-head settings-head-grid"><span>Plan</span><span>Minimum</span><span>Daily income</span><span>Cycle</span><span>Status</span><span/></div>
+        {loading?<div className="admin-empty-row">Loading plans…</div>:loadError?<div className="admin-empty-row">{loadError}</div>:countryPlans.map(plan=><div className="workflow-row settings-head-grid" key={plan.id}>
+          <b>{plan.name}<small>{plan.duration_days?`${plan.duration_days} days`:'Flexible'} · {plan.settlement_asset_code||'USD'}</small></b>
+          <span>{fmt(plan.minimum_minor,plan.settlement_asset_code)}</span>
+          <span>{Number(plan.roi_rate_bps||500)/100}% · {fmt(Number(plan.minimum_minor||0)*Number(plan.roi_rate_bps||500)/10000,plan.settlement_asset_code)}</span>
+          <span>Every {plan.roi_interval_hours||24}h</span>
+          <span className={`status-tag ${plan.active?'':'muted'}`}>{plan.active?'Visible':'Hidden'}</span>
+          <span className="proof-actions"><button className="text-button" type="button" onClick={()=>edit(plan)}><Pencil size={13}/> Edit</button></span>
+        </div>)}
+        {!loading&&!loadError&&!countryPlans.length&&<div className="admin-empty-row">No plans configured for this selection yet. Add one below or paste multiple amounts.</div>}
+      </div>
+      {selectedCountry&&<section className="plan-bulk-add">
+        <div><h3>Add plans from pasted amounts</h3><p>Paste whole amounts one per line or separated by semicolons. Thousands separators such as <b>10.000</b> are supported. New plans use the existing 5% daily, 24-hour, 30-day settings.</p></div>
+        <textarea aria-label="Plan amounts to add" value={bulkAmounts} onChange={event=>{setBulkAmounts(event.target.value);setBulkError('')}} placeholder={'2,000\n4,000\n10.000'} rows={5}/>
+        {bulkError&&<p className="plan-bulk-error" role="alert">{bulkError}</p>}
+        <button type="button" className="primary compact" disabled={loading||bulkBusy||!bulkAmounts.trim()} onClick={addPastedPlans}>{bulkBusy?'Adding plans…':'Add pasted plans'}</button>
+      </section>}
+      <section className="plan-single-add">
+        <div className="panel-heading"><div><h2>{form.id?'Edit plan':'Add a single plan'}</h2><p>Changes appear on the member investment page after saving.</p></div><Plus size={19}/></div>
+        <form className="settings-form plan-admin-form" onSubmit={save}>
+          <div className="settings-form-title"><b>{form.id?`Editing ${form.name}`:'Plan configuration'}</b><small>Amounts use the plan currency; income rates are percentages of active principal.</small></div>
+          <label><span>Plan name</span><input required value={form.name} onChange={event=>setForm({...form,name:event.target.value})} placeholder="e.g. KES 2,000"/></label>
+          <label><span>Country</span><select value={form.country_code} onChange={event=>selectCountry(event.target.value)}><option value="">All countries</option>{allCountryCodes.map(code=><option value={code} key={code}>{flagEmoji(code)} {countryLabel(code)} ({code})</option>)}</select></label>
+          <label><span>Minimum amount ({form.settlement_asset_code})</span><input required type="number" min="0.01" step="0.01" value={form.minimum} onChange={event=>setForm({...form,minimum:event.target.value})}/></label>
+          <label><span>Maximum amount</span><input type="number" min="0" step="0.01" value={form.maximum} onChange={event=>setForm({...form,maximum:event.target.value})} placeholder="Blank for no limit"/></label>
+          <label><span>Duration days</span><input type="number" min="1" step="1" value={form.duration_days} onChange={event=>setForm({...form,duration_days:event.target.value})} placeholder="Blank for flexible"/></label>
+          <label><span>Fee %</span><input type="number" min="0" max="100" step="0.01" value={form.fee_percent} onChange={event=>setForm({...form,fee_percent:event.target.value})}/></label>
+          <label><span>Daily income %</span><input required type="number" min="0" max="1000" step="0.01" value={form.roi_percent} onChange={event=>setForm({...form,roi_percent:event.target.value})}/></label>
+          <label><span>Credit interval (hours)</span><input required type="number" min="1" max="8760" step="1" value={form.roi_interval_hours} onChange={event=>setForm({...form,roi_interval_hours:event.target.value})}/></label>
+          <label><span>Settlement currency</span>{form.country_code?<select value={form.settlement_asset_code} disabled><option value={form.settlement_asset_code}>{form.settlement_asset_code} - country currency</option></select>:<select value={form.settlement_asset_code} onChange={event=>setForm({...form,settlement_asset_code:event.target.value})}>{planAssetOptions.map(code=><option key={code} value={code}>{code}</option>)}</select>}</label>
+          <label className="settings-wide"><span>Performance methodology</span><textarea value={form.performance_methodology} onChange={event=>setForm({...form,performance_methodology:event.target.value})} placeholder="How income is calculated"/></label>
+          <label className="settings-wide"><span>Risk disclosure</span><textarea value={form.risk_disclosure} onChange={event=>setForm({...form,risk_disclosure:event.target.value})} placeholder="Risk information shown for this plan"/></label>
+          <label className="settings-check"><input type="checkbox" checked={!!form.active} onChange={event=>setForm({...form,active:event.target.checked})}/><span>Visible to members</span></label>
+          <div className="plan-admin-actions"><button className="primary compact" disabled={busy} type="submit">{busy?'Saving…':form.id?'Update plan':'Add plan'}</button>{form.id&&<button className="outline-button" type="button" onClick={()=>setForm(blank(selectedCountry||''))}>Cancel</button>}</div>
+        </form>
+      </section>
+    </>}
+  </section>;
 }
 
 export function AdminSettingsView({token,toast}:any){

@@ -1,0 +1,41 @@
+insert into public.investment_plans (
+  name, minimum_minor, maximum_minor, roi_rate_bps, roi_interval_hours,
+  duration_days, active, settlement_asset_code, country_code,
+  performance_methodology, risk_disclosure, updated_at
+)
+values
+  ('KES 2,000',       200000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 4,000',       400000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 6,000',       600000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 8,000',       800000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 10,000',     1000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 20,000',     2000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 30,000',     3000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 40,000',     4000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 50,000',     5000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 60,000',     6000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 70,000',     7000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 80,000',     8000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 90,000',     9000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 100,000',   10000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 200,000',   20000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 300,000',   30000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 400,000',   40000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 500,000',   50000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 600,000',   60000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 700,000',   70000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 800,000',   80000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 900,000',   90000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now()),
+  ('KES 1,000,000',100000000,      null, 500, 24, 30, true, 'KES', 'KE', '5% daily income calculated from your active principal every 24 hours.', '', now())
+on conflict (name) do update set
+  minimum_minor = excluded.minimum_minor,
+  maximum_minor = excluded.maximum_minor,
+  roi_rate_bps = excluded.roi_rate_bps,
+  roi_interval_hours = excluded.roi_interval_hours,
+  duration_days = excluded.duration_days,
+  active = true,
+  settlement_asset_code = 'KES',
+  country_code = 'KE',
+  performance_methodology = excluded.performance_methodology,
+  risk_disclosure = excluded.risk_disclosure,
+  updated_at = now();
