@@ -112,6 +112,8 @@ app.get('/api/member/dashboard', async (_req, res: SessionResponse) => {
     const invested = (investments.data ?? []).filter(row => row.asset_code === currency).reduce((sum, row) => sum + minor(row.principal_minor), 0n)
       + (investedAdjustments ?? []).reduce((sum, row) => sum + minor(row.delta_minor), 0n);
     const credited = minor(referralSummary.data?.credited_minor ?? 0);
+    const referralsByAsset = Object.fromEntries(Object.entries((referralSummary.data?.credited_by_asset ?? {}) as Record<string, unknown>).map(([asset, value]) => [asset, amount(minor(value))]));
+    const referralCommissions = ((referralSummary.data?.commission_rows ?? []) as any[]).filter(row => row.status === 'credited').map(row => ({ id: row.id, asset_code: row.asset_code, amount: amount(minor(row.amount_minor)), created_at: row.created_at, source: row.source }));
     const pending = minor(referralSummary.data?.pending_minor ?? 0);
     const bonusTransactionIds = new Set((bonusCredits.data ?? []).map(row => row.id));
     const currencyAccountIds = new Set(accountRows.filter(row => row.asset_code === currency).map(row => row.id));
@@ -142,7 +144,7 @@ app.get('/api/member/dashboard', async (_req, res: SessionResponse) => {
     return res.json({ data: {
       name, email: res.locals.user.email ?? '', currency,
       available: amount(availableBalance), invested: amount(invested), bonus: amount(bonus),
-      referrals: amount(credited), pendingReferrals: amount(pending),
+      referrals: amount(credited), referralsByAsset, referralCommissions, pendingReferrals: amount(pending),
       portfolio: amount(availableBalance + invested), assetBalances, transactions,
       profile: profile.data ?? null, verifiedPerformance: false, returns: roiData ?? null,
     } });
