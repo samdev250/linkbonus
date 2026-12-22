@@ -71,3 +71,6 @@
 /* Company background appears directly beneath the public hero headline. */
 .hero-copy .hero-story{max-width:590px;font-weight:600}
 .hero-copy .hero-detail{margin-top:-4px;opacity:.86}
+
+.programme-thanks{padding:24px 18px;text-align:center;background:#0d2f61;border-top:1px solid #1b5eaa}.programme-thanks p{margin:0;color:#f2f7ff;font:800 13px Manrope,sans-serif;letter-spacing:.7px}
+@media(max-width:700px){.programme-thanks{padding:20px 16px}.programme-thanks p{font-size:11px}}
