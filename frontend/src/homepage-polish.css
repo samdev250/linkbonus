@@ -67,3 +67,7 @@
  .public-bottom-cta{margin:0 15px 42px;padding:21px;display:grid;gap:14px}.public-bottom-cta h2{font-size:23px}.public-bottom-cta p{font-size:11px}.public-bottom-cta .primary{width:100%;min-height:44px}
  .public-footer{padding:0 18px}.footer-main{padding:30px 0 24px;grid-template-columns:1fr 1fr;gap:24px 18px}.footer-brand-block{grid-column:1/-1}.footer-brand-block>p{font-size:10px;margin:10px 0}.footer-column{gap:9px}.footer-column>b{font-size:11px}.footer-column>a,.footer-column>button{font-size:10px}.footer-bottom{padding:14px 0 18px;display:grid;gap:7px;font-size:8px}
 }
+
+/* Company background appears directly beneath the public hero headline. */
+.hero-copy .hero-story{max-width:590px;font-weight:600}
+.hero-copy .hero-detail{margin-top:-4px;opacity:.86}
