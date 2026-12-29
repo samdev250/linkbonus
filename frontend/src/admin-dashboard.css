@@ -34,7 +34,7 @@
 .metric-bars i:nth-child(3){height:11px}
 .metric-bars i:nth-child(4){height:21px;background:var(--tone)}
 .metric-label{font-size:10px;color:#7c8aa0;font-weight:600;letter-spacing:.2px}
-.metric-value{display:block;margin:5px 0 8px;font:800 23px/1.15 Manrope,sans-serif;color:#122744;letter-spacing:-.6px}
+.metric-value{display:block;margin:5px 0 8px;font:800 23px/1.15 Manrope,sans-serif;color:#122744;letter-spacing:-.6px;overflow-wrap:anywhere}
 .metric-foot{display:flex;align-items:center;gap:6px;font-size:9px;color:#6b7a90}
 .metric-dot{width:6px;height:6px;border-radius:50%;background:var(--tone);box-shadow:0 0 0 3px var(--tone-soft)}
 .activity-panel .panel-heading{margin-bottom:6px}
