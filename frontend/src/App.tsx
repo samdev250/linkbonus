@@ -222,12 +222,10 @@ function Admin({page,setPage,modal,search,setSearch,token,toast}:any){
   }catch(e){setInvestmentChangeError(e instanceof Error?e.message:'Could not update investment')}finally{setInvestmentChangeBusy(false)}};
   const createUser=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await api('/admin/users',{method:'POST',body:JSON.stringify(newUser)});setCreating(false);setNewUser({email:'',password:'',full_name:'',country:''});reload()}catch(e){setError(e instanceof Error?e.message:'Could not create user')}finally{setBusy(false)}};
   const metrics=[
-    {label:'Registered users',value:fmtCount(overview?.registered_users),hint:'All accounts',icon:Users,tone:'blue'},
-    {label:'Verified users',value:fmtCount(overview?.verified_users),hint:overview?.registered_users?`${Math.round(Number(overview.verified_users||0)/Number(overview.registered_users||1)*100)}% of members`:'No accounts yet',icon:ShieldCheck,tone:'teal'},
-    {label:'Active investments',value:fmtCount(overview?.active_investments),hint:'Currently running',icon:TrendingUp,tone:'violet'},
     {label:'Total deposits',value:fmtCurrencyTotals(overview?.deposits_by_asset),hint:'Completed deposits Â· grouped by currency',icon:ArrowDownToLine,tone:'green'},
     {label:'Bonuses sent',value:fmtCurrencyTotals(overview?.bonuses_by_asset),hint:`${fmtCount(overview?.bonus_credits_sent)} completed credits Â· grouped by currency`,icon:Coins,tone:'indigo'},
     {label:'Referral commissions',value:fmtCurrencyTotals(overview?.referrals_by_asset),hint:'Credited to date Â· grouped by currency',icon:Gift,tone:'cyan'},
+    {label:'Active investments',value:fmtCount(overview?.active_investments),hint:'Currently running',icon:TrendingUp,tone:'violet'},
     {label:'Total withdrawals',value:fmtCurrencyTotals(overview?.withdrawals_by_asset),hint:'Completed payouts Â· grouped by currency',icon:ArrowUpRight,tone:'amber'},
     {label:'Pending reviews',value:fmtCount(overview?.pending_transactions),hint:'Awaiting processing',icon:Activity,tone:'rose'},
   ];

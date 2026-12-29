@@ -12,8 +12,8 @@
 .overview-hero-stat>span{font-size:10px;color:#c9dcec;text-transform:uppercase;letter-spacing:.8px}
 .overview-hero-stat strong{font:800 28px/1 Manrope,sans-serif;color:#fff}
 .overview-hero-stat small{font-size:9px;color:#a9d3df}
-.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:16px}
-.metric-card{position:relative;overflow:hidden;background:linear-gradient(155deg,var(--tone-bg) 0%,#fff 82%);border:1px solid var(--tone-border);border-radius:14px;padding:16px 17px 14px;box-shadow:0 6px 18px #13294a0a;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:16px}
+.metric-card{position:relative;min-height:142px;overflow:hidden;background:linear-gradient(155deg,var(--tone-bg) 0%,#fff 82%);border:1px solid var(--tone-border);border-radius:14px;padding:16px 17px 14px;box-shadow:0 6px 18px #13294a0a;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .metric-card:after{content:"";position:absolute;width:120px;height:120px;right:-46px;top:-58px;border-radius:50%;background:var(--tone-soft);opacity:.72;pointer-events:none}
 .metric-card>*{position:relative;z-index:1}
 .metric-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px #13294a17;border-color:var(--tone)}
@@ -34,8 +34,9 @@
 .metric-bars i:nth-child(3){height:11px}
 .metric-bars i:nth-child(4){height:21px;background:var(--tone)}
 .metric-label{font-size:10px;color:#7c8aa0;font-weight:600;letter-spacing:.2px}
-.metric-value{display:block;margin:5px 0 8px;font:800 23px/1.15 Manrope,sans-serif;color:#122744;letter-spacing:-.6px;overflow-wrap:anywhere}
-.metric-foot{display:flex;align-items:center;gap:6px;font-size:9px;color:#6b7a90}
+.metric-value{display:block;margin:5px 0 8px;font:800 20px/1.25 Manrope,sans-serif;color:#122744;letter-spacing:-.45px;overflow-wrap:anywhere}
+.metric-foot{display:flex;align-items:flex-start;gap:6px;font-size:9px;line-height:1.45;color:#6b7a90}
+.metric-foot .metric-dot{margin-top:4px;flex:none}
 .metric-dot{width:6px;height:6px;border-radius:50%;background:var(--tone);box-shadow:0 0 0 3px var(--tone-soft)}
 .activity-panel .panel-heading{margin-bottom:6px}
 .activity-panel .activity-row:first-of-type{border-top:0}
