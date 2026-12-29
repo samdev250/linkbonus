@@ -35,6 +35,12 @@
 .metric-bars i:nth-child(4){height:21px;background:var(--tone)}
 .metric-label{font-size:10px;color:#7c8aa0;font-weight:600;letter-spacing:.2px}
 .metric-value{display:block;margin:5px 0 8px;font:800 20px/1.25 Manrope,sans-serif;color:#122744;letter-spacing:-.45px;overflow-wrap:anywhere}
+.currency-breakdown{display:grid;gap:4px;width:100%;font:700 15px/1.25 Manrope,sans-serif}
+.currency-breakdown-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px;align-items:baseline}
+.currency-breakdown-row>b{font-size:11px;letter-spacing:.2px;color:#526580}
+.currency-breakdown-row>span{min-width:0;text-align:right;overflow-wrap:anywhere}
+.currency-breakdown>small{font-size:9px;font-weight:600;color:#718299}
+.metric-card:has(.currency-breakdown){min-height:156px}
 .metric-foot{display:flex;align-items:flex-start;gap:6px;font-size:9px;line-height:1.45;color:#6b7a90}
 .metric-foot .metric-dot{margin-top:4px;flex:none}
 .metric-dot{width:6px;height:6px;border-radius:50%;background:var(--tone);box-shadow:0 0 0 3px var(--tone-soft)}

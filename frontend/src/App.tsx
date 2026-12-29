@@ -194,7 +194,16 @@ function Admin({page,setPage,modal,search,setSearch,token,toast}:any){
   const submitManualReferral=async(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();setManualReferralError('');setManualReferralBusy(true);try{const candidate=referralCandidates.find(row=>row.invitee_id===selectedReferralInvitee);if(!candidate)throw new Error('Choose an eligible referred member');await api('/admin/referrals/manual',{method:'POST',body:JSON.stringify({invitee_id:candidate.invitee_id,referral_code:candidate.has_referrer?'':manualReferralCode,amount:manualReferralAmount,reason:manualReferralReason,request_id:crypto.randomUUID()})});setManualReferralAmount('');setManualReferralReason('');setManualReferralCode('');setSelectedReferralInvitee('');reload();toast('Manual referral commission credited')}catch(e){setManualReferralError(e instanceof Error?e.message:'Could not grant manual commission')}finally{setManualReferralBusy(false)}};
   const fmtCount=(v:any)=>new Intl.NumberFormat().format(Number(v||0));
   const fmtMoney=(v:any,asset='RWF')=>asset+' '+new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v||0)/100);
-  const fmtCurrencyTotals=(v:Record<string,string|number>|null|undefined)=>{const entries=Object.entries(v??{}).filter(([,amount])=>Number(amount)!==0).sort(([a],[b])=>a.localeCompare(b));const visible=entries.slice(0,3).map(([asset,amount])=>fmtMoney(amount,asset));return visible.length?`${visible.join(' Â· ')}${entries.length>3?` +${entries.length-3} more`:''}`:'â€”'};
+  const currencyTotals=(v:Record<string,string|number>|null|undefined)=>Object.entries(v??{})
+    .filter(([,amount])=>Number(amount)!==0)
+    .sort(([a],[b])=>a.localeCompare(b));
+  const fmtCurrencyTotals=(v:Record<string,string|number>|null|undefined)=>currencyTotals(v).map(([asset,amount])=>fmtMoney(amount,asset)).join(' · ');
+  const CurrencyBreakdown=({values,compact=false}:{values:Record<string,string|number>|null|undefined;compact?:boolean})=>{
+    const entries=currencyTotals(values);
+    if(!entries.length)return <>—</>;
+    const visible=compact?entries.slice(0,3):entries;
+    return <span className={`currency-breakdown${compact?' compact':''}`}>{visible.map(([asset,amount])=><span className="currency-breakdown-row" key={asset}><b>{asset}</b><span>{new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(amount)/100)}</span></span>)}{compact&&entries.length>visible.length&&<small>+{entries.length-visible.length} more</small>}</span>;
+  };
   const fmtDate=(v:any)=>v?new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(new Date(v)):'â€”';
   useEffect(()=>{let cancelled=false;const load=async()=>{setLoading(true);setError('');try{
     if(page==='Overview'){const d=await api('/admin/overview');if(!cancelled)setOverview(d)}
@@ -222,11 +231,11 @@ function Admin({page,setPage,modal,search,setSearch,token,toast}:any){
   }catch(e){setInvestmentChangeError(e instanceof Error?e.message:'Could not update investment')}finally{setInvestmentChangeBusy(false)}};
   const createUser=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await api('/admin/users',{method:'POST',body:JSON.stringify(newUser)});setCreating(false);setNewUser({email:'',password:'',full_name:'',country:''});reload()}catch(e){setError(e instanceof Error?e.message:'Could not create user')}finally{setBusy(false)}};
   const metrics=[
-    {label:'Total deposits',value:fmtCurrencyTotals(overview?.deposits_by_asset),hint:'Completed deposits Â· grouped by currency',icon:ArrowDownToLine,tone:'green'},
-    {label:'Bonuses sent',value:fmtCurrencyTotals(overview?.bonuses_by_asset),hint:`${fmtCount(overview?.bonus_credits_sent)} completed credits Â· grouped by currency`,icon:Coins,tone:'indigo'},
-    {label:'Referral commissions',value:fmtCurrencyTotals(overview?.referrals_by_asset),hint:'Credited to date Â· grouped by currency',icon:Gift,tone:'cyan'},
+    {label:'Total deposits',value:<CurrencyBreakdown values={overview?.deposits_by_asset} compact />,hint:'Completed deposits · grouped by currency',icon:ArrowDownToLine,tone:'green'},
+    {label:'Bonuses sent',value:<CurrencyBreakdown values={overview?.bonuses_by_asset} compact />,hint:`${fmtCount(overview?.bonus_credits_sent)} completed credits · grouped by currency`,icon:Coins,tone:'indigo'},
+    {label:'Referral commissions',value:<CurrencyBreakdown values={overview?.referrals_by_asset} compact />,hint:'Credited to date · grouped by currency',icon:Gift,tone:'cyan'},
     {label:'Active investments',value:fmtCount(overview?.active_investments),hint:'Currently running',icon:TrendingUp,tone:'violet'},
-    {label:'Total withdrawals',value:fmtCurrencyTotals(overview?.withdrawals_by_asset),hint:'Completed payouts Â· grouped by currency',icon:ArrowUpRight,tone:'amber'},
+    {label:'Total withdrawals',value:<CurrencyBreakdown values={overview?.withdrawals_by_asset} />,hint:'Completed payouts · grouped by currency',icon:ArrowUpRight,tone:'amber'},
     {label:'Pending reviews',value:fmtCount(overview?.pending_transactions),hint:'Awaiting processing',icon:Activity,tone:'rose'},
   ];
   const zeroInvestmentAmount=investmentChangeMode==='edit'&&investmentChangeAmount.trim()!==''&&Number(investmentChangeAmount)===0;
