@@ -126,9 +126,8 @@ export function SupportCard({token}:any){
   const [settings,setSettings]=useState<any>(null);
   useEffect(()=>{client(token,'/support-settings').then(setSettings).catch(()=>setSettings({support_email:'infolinkbonusinvest@gmail.com'}))},[token]);
   const email=settings?.support_email||'infolinkbonusinvest@gmail.com';
-  const whatsappUrl=settings?.whatsapp_url||SUPPORT_WHATSAPP_URL;
   const telegramUrl=settings?.telegram_url||SUPPORT_TELEGRAM_URL;
-  return <section className="panel support-panel"><div className="support-panel-head"><span><MessageCircle size={20}/></span><div><h2>Help & support</h2><p>Reach the team or join the community group.</p></div></div><div className="support-actions"><a className="support-action" href={`mailto:${email}?subject=LINK%20BONUS%20support`}><Mail size={17}/><span><b>Contact us via email</b><small>{email}</small></span></a><a className="support-action" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={17}/><span><b>WhatsApp us</b><small>{SUPPORT_WHATSAPP_NUMBER}</small></span></a><a className="support-action" href={telegramUrl} target="_blank" rel="noreferrer"><Send size={17}/><span><b>Join Telegram group</b><small>Open the member announcements channel</small></span></a></div></section>;
+  return <section className="panel support-panel"><div className="support-panel-head"><span><MessageCircle size={20}/></span><div><h2>Help & support</h2><p>Reach the team or join the community group.</p></div></div><div className="support-actions"><a className="support-action" href={`mailto:${email}?subject=LINK%20BONUS%20support`}><Mail size={17}/><span><b>Contact us via email</b><small>{email}</small></span></a><div className="support-action info"><MessageCircle size={17}/><span><b>WhatsApp us</b><small>{SUPPORT_WHATSAPP_NUMBER}</small></span></div><a className="support-action" href={telegramUrl} target="_blank" rel="noreferrer"><Send size={17}/><span><b>Join Telegram group</b><small>Open the member announcements channel</small></span></a></div></section>;
 }
 
 export function AdminNotificationsView({token,toast}:any){
