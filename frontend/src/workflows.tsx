@@ -18,6 +18,7 @@ const DAILY_RATE_BPS = 500;
 const SUPPORT_WHATSAPP_NUMBERS = ['+250782531515','+250793658206'];
 const SUPPORT_WHATSAPP_URL = `https://wa.me/${SUPPORT_WHATSAPP_NUMBERS[0].replace(/\D/g,'')}`;
 const SUPPORT_TELEGRAM_PROFILE_URL = 'http://t.me/LinkBBonus';
+const SUPPORT_TELEGRAM_CHANNEL_URL = 'https://t.me/+Mfu23aDmP8s0YWY0';
 const planAssetOptions=[...new Set([...Object.values(countryToCurrency),'BTC','ETH','USDT','USDC'])].sort();
 
 export function InvestPage({data,money,token,onChoose,onDirectBonus}:any){
@@ -126,8 +127,8 @@ export function SupportCard({token}:any){
   const [settings,setSettings]=useState<any>(null);
   useEffect(()=>{client(token,'/support-settings').then(setSettings).catch(()=>setSettings({support_email:'infolinkbonusinvest@gmail.com'}))},[token]);
   const email=settings?.support_email||'infolinkbonusinvest@gmail.com';
-  const telegramUrl=settings?.telegram_url||SUPPORT_TELEGRAM_PROFILE_URL;
-  return <section className="panel support-panel"><div className="support-panel-head"><span><MessageCircle size={20}/></span><div><h2>Help & support</h2><p>Reach the team or join the community group.</p></div></div><div className="support-actions"><a className="support-action" href={`mailto:${email}?subject=LINK%20BONUS%20support`}><Mail size={17}/><span><b>Contact us via email</b><small>{email}</small></span></a><div className="support-action info"><MessageCircle size={17}/><span><b>WhatsApp us</b><small>{SUPPORT_WHATSAPP_NUMBERS.join(' · ')}</small></span></div><a className="support-action" href={telegramUrl} target="_blank" rel="noreferrer"><Send size={17}/><span><b>Telegram profile of CEO</b><small>Open CEO Telegram profile</small></span></a></div></section>;
+  const telegramChannelUrl=settings?.telegram_url||SUPPORT_TELEGRAM_CHANNEL_URL;
+  return <section className="panel support-panel"><div className="support-panel-head"><span><MessageCircle size={20}/></span><div><h2>Help & support</h2><p>Reach the team or join the community group.</p></div></div><div className="support-actions"><a className="support-action" href={`mailto:${email}?subject=LINK%20BONUS%20support`}><Mail size={17}/><span><b>Contact us via email</b><small>{email}</small></span></a><div className="support-action info"><MessageCircle size={17}/><span><b>WhatsApp us</b><small>{SUPPORT_WHATSAPP_NUMBERS.join(' · ')}</small></span></div><a className="support-action" href={SUPPORT_TELEGRAM_PROFILE_URL} target="_blank" rel="noreferrer"><Send size={17}/><span><b>Telegram profile of CEO</b><small>Open CEO Telegram profile</small></span></a><a className="support-action" href={telegramChannelUrl} target="_blank" rel="noreferrer"><Send size={17}/><span><b>Join Telegram channel</b><small>Open the member announcements channel</small></span></a></div></section>;
 }
 
 export function AdminNotificationsView({token,toast}:any){
@@ -298,10 +299,10 @@ export function AdminPlansView({token,toast}:any){
 
 export function AdminSettingsView({token,toast}:any){
   const [rows,setRows]=useState<any[]>([]);
-  const [support,setSupport]=useState<any>({support_email:'infolinkbonusinvest@gmail.com',whatsapp_url:SUPPORT_WHATSAPP_URL,telegram_url:SUPPORT_TELEGRAM_PROFILE_URL});
+  const [support,setSupport]=useState<any>({support_email:'infolinkbonusinvest@gmail.com',whatsapp_url:SUPPORT_WHATSAPP_URL,telegram_url:SUPPORT_TELEGRAM_CHANNEL_URL});
   const [form,setForm]=useState<any>({country_code:'',bank_name:'',account_name:'',account_number:'',instructions:'',active:true});
   const [busy,setBusy]=useState(false);
-  const load=async()=>{try{const [list,settings]=await Promise.all([client(token,'/admin/payment-instructions'),client(token,'/support-settings')]);setRows(list as any[]);setSupport({...support,support_email:settings?.support_email||'infolinkbonusinvest@gmail.com',whatsapp_url:settings?.whatsapp_url||SUPPORT_WHATSAPP_URL,telegram_url:settings?.telegram_url||SUPPORT_TELEGRAM_PROFILE_URL})}catch(e){toast(e instanceof Error?e.message:'Could not load settings')}};
+  const load=async()=>{try{const [list,settings]=await Promise.all([client(token,'/admin/payment-instructions'),client(token,'/support-settings')]);setRows(list as any[]);setSupport({...support,support_email:settings?.support_email||'infolinkbonusinvest@gmail.com',whatsapp_url:settings?.whatsapp_url||SUPPORT_WHATSAPP_URL,telegram_url:settings?.telegram_url||SUPPORT_TELEGRAM_CHANNEL_URL})}catch(e){toast(e instanceof Error?e.message:'Could not load settings')}};
   useEffect(()=>{load()},[token]);
   const savePayment=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await client(token,'/admin/payment-instructions',{method:'POST',body:JSON.stringify(form)});setForm({country_code:'',bank_name:'',account_name:'',account_number:'',instructions:'',active:true});toast('Payment instructions saved');load()}catch(err){toast(err instanceof Error?err.message:'Could not save instructions')}finally{setBusy(false)}};
   const saveSupport=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{await client(token,'/admin/support-settings',{method:'POST',body:JSON.stringify(support)});toast('Support links saved');load()}catch(err){toast(err instanceof Error?err.message:'Could not save support links')}finally{setBusy(false)}};
